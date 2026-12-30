@@ -91,50 +91,67 @@ public struct LatexTranscriptWriter: Sendable {
     ) -> String {
         let byFigure = Dictionary(uniqueKeysWithValues: screenshots.map { ($0.figureNumber, $0) })
         let raw = JeffersonMondadaExporter().render(document: document)
+        let blocks = jeffersonBlocks(from: raw)
         var output = ""
-        var chunk: [String] = []
 
-        func flush() {
-            guard !chunk.isEmpty else { return }
+        for block in blocks {
+            let images = figureNumbers(in: block).compactMap { byFigure[$0] }
+            output += "\\noindent\n"
+            output += "\\begin{minipage}[t]{0.18\\linewidth}\n"
+            for image in images {
+                output += "\\includegraphics[width=\\linewidth]{\(imagePath(image, base: figureBasePath))}\\par\\smallskip\n"
+            }
+            output += "\\end{minipage}\\hfill\n"
+            output += "\\begin{minipage}[t]{0.79\\linewidth}\n"
             output += "\\begin{verbatim}\n"
-            output += chunk.joined(separator: "\n") + "\n"
+            output += block + "\n"
             output += "\\end{verbatim}\n"
-            chunk.removeAll(keepingCapacity: true)
+            output += "\\end{minipage}\n"
+            output += "\\par\\bigskip\n"
         }
-
-        for rawLine in raw.split(separator: "\n", omittingEmptySubsequences: false) {
-            let (line, figures) = extractFigureMarkers(String(rawLine))
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed != "fig", !(trimmed.isEmpty && !figures.isEmpty) {
-                chunk.append(line)
-            }
-            guard !figures.isEmpty else { continue }
-            flush()
-            for figure in figures {
-                guard let image = byFigure[figure] else { continue }
-                output += "\\begin{center}\n"
-                output += "\\includegraphics[width=0.5\\linewidth]{\(imagePath(image, base: figureBasePath))}\n"
-                output += "\\end{center}\n"
-            }
-        }
-        flush()
         return output
+    }
+
+    private func jeffersonBlocks(from rendered: String) -> [String] {
+        var blocks: [String] = []
+        var current: [String] = []
+        for line in rendered.split(separator: "\n", omittingEmptySubsequences: false) {
+            let text = String(line)
+            if Self.isJeffersonHeader(text) {
+                if !current.isEmpty {
+                    blocks.append(current.joined(separator: "\n"))
+                    current.removeAll(keepingCapacity: true)
+                }
+                current.append(text)
+            } else if !current.isEmpty {
+                current.append(text)
+            } else if !text.trimmingCharacters(in: .whitespaces).isEmpty {
+                current.append(text)
+            }
+        }
+        if !current.isEmpty {
+            blocks.append(current.joined(separator: "\n"))
+        }
+        return blocks.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    private static func isJeffersonHeader(_ line: String) -> Bool {
+        let trimmed = line.drop(while: { $0 == " " })
+        let parts = trimmed.split(separator: " ", omittingEmptySubsequences: true)
+        guard parts.count >= 2 else { return false }
+        return parts[0].contains(":") && parts[0].contains(".") && Int(parts[1]) != nil
     }
 
     private static let figureExpression = try? NSRegularExpression(pattern: #"#fig\.(\d+)"#)
 
-    private func extractFigureMarkers(_ line: String) -> (String, [Int]) {
-        guard let expression = Self.figureExpression else { return (line, []) }
-        let ns = line as NSString
-        let matches = expression.matches(in: line, range: NSRange(location: 0, length: ns.length))
-        guard !matches.isEmpty else { return (line, []) }
-        let figures = matches.compactMap { Int(ns.substring(with: $0.range(at: 1))) }
-        var cleaned = line
-        for match in matches.reversed() {
-            guard let range = Range(match.range, in: cleaned) else { continue }
-            cleaned.removeSubrange(range)
-        }
-        return (cleaned, figures)
+    private func figureNumbers(in block: String) -> [Int] {
+        guard let expression = Self.figureExpression else { return [] }
+        let ns = block as NSString
+        return Array(Set(
+            expression.matches(in: block, range: NSRange(location: 0, length: ns.length)).compactMap {
+                Int(ns.substring(with: $0.range(at: 1)))
+            }
+        )).sorted()
     }
 
     private func imagePath(_ image: ExportedScreenshot, base: String?) -> String {

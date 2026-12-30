@@ -89,12 +89,13 @@ public struct WordTranscriptWriter: Sendable {
     private struct WordCell {
         var text: String
         var images: [WordImage] = []
+        var style: String = "Normal"
     }
 
     private func makeImages(_ screenshots: [ExportedScreenshot]) -> [WordImage] {
         screenshots.enumerated().compactMap { index, screenshot in
             guard let data = thumbnailData(screenshot.url, maxPixel: 420) else { return nil }
-            let maxWidth = 200.0
+            let maxWidth = 125.0
             let ratio = Double(screenshot.pixelHeight) / Double(max(1, screenshot.pixelWidth))
             let width = Int(maxWidth)
             let height = max(60, Int(maxWidth * ratio))
@@ -129,7 +130,7 @@ public struct WordTranscriptWriter: Sendable {
                     )
                 ]
             },
-            widths: [1400, 2100, 3900, 3200]
+            widths: [1200, 1800, 3800, 2800]
         )
         return output
     }
@@ -140,63 +141,60 @@ public struct WordTranscriptWriter: Sendable {
         let byFigure = Dictionary(uniqueKeysWithValues: images.map { ($0.figureNumber, $0) })
         var output = heading(document.source.filename, level: 1)
         let rendered = JeffersonMondadaExporter().render(document: document)
-        for rawLine in rendered.split(separator: "\n", omittingEmptySubsequences: false) {
-            let (line, figures) = extractFigureMarkers(String(rawLine))
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed == "fig" || (trimmed.isEmpty && !figures.isEmpty) {
-                // The screenshot is placed immediately after this line instead
-                // of being printed as an empty figure tier.
-            } else if trimmed.isEmpty {
-                output += paragraph("", style: "Mono")
-            } else if let tier = tierStyle(for: line) {
-                output += paragraph(line, style: "Mono", color: tier.color)
-            } else {
-                output += paragraph(line, style: "Mono")
-            }
-            for figure in figures {
-                if let image = byFigure[figure] {
-                    output += imageParagraph(image)
+        let blocks = jeffersonBlocks(from: rendered)
+        output += table(
+            rows: blocks.map { block in
+                let figures = figureNumbers(in: block).compactMap { byFigure[$0] }
+                return [
+                    WordCell(text: "", images: figures),
+                    WordCell(text: block, style: "Mono")
+                ]
+            },
+            widths: [1_900, 7_700]
+        )
+        return output
+    }
+
+    private func jeffersonBlocks(from rendered: String) -> [String] {
+        var blocks: [String] = []
+        var current: [String] = []
+        for line in rendered.split(separator: "\n", omittingEmptySubsequences: false) {
+            let text = String(line)
+            if Self.isJeffersonHeader(text) {
+                if !current.isEmpty {
+                    blocks.append(current.joined(separator: "\n"))
+                    current.removeAll(keepingCapacity: true)
                 }
+                current.append(text)
+            } else if !current.isEmpty {
+                current.append(text)
+            } else if !text.trimmingCharacters(in: .whitespaces).isEmpty {
+                current.append(text)
             }
         }
-        return output
+        if !current.isEmpty {
+            blocks.append(current.joined(separator: "\n"))
+        }
+        return blocks.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    private static func isJeffersonHeader(_ line: String) -> Bool {
+        let trimmed = line.drop(while: { $0 == " " })
+        let parts = trimmed.split(separator: " ", omittingEmptySubsequences: true)
+        guard parts.count >= 2 else { return false }
+        return parts[0].contains(":") && parts[0].contains(".") && Int(parts[1]) != nil
     }
 
     private static let figureExpression = try? NSRegularExpression(pattern: #"#fig\.(\d+)"#)
 
-    private func extractFigureMarkers(_ line: String) -> (String, [Int]) {
-        guard let expression = Self.figureExpression else { return (line, []) }
-        let ns = line as NSString
-        let matches = expression.matches(in: line, range: NSRange(location: 0, length: ns.length))
-        guard !matches.isEmpty else { return (line, []) }
-        let figures = matches.compactMap { Int(ns.substring(with: $0.range(at: 1))) }
-        var cleaned = line
-        for match in matches.reversed() {
-            guard let range = Range(match.range, in: cleaned) else { continue }
-            cleaned.removeSubrange(range)
-        }
-        return (cleaned, figures)
-    }
-
-    private func imageParagraph(_ image: WordImage) -> String {
-        """
-        <w:p><w:pPr><w:jc w:val="left"/><w:spacing w:after="80"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="\(image.widthEMU)" cy="\(image.heightEMU)"/><wp:docPr id="\(image.number)" name="Screenshot \(image.number)"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="\(image.number)" name="screenshot\(image.number).jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdShot\(image.number)"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="\(image.widthEMU)" cy="\(image.heightEMU)"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>
-        """
-    }
-
-    private func tierStyle(for line: String) -> (tier: String, color: String)? {
-        let trimmed = line.drop(while: { $0 == " " })
-        for tier in ["app", "scr", "ocr", "fig"] where trimmed.hasPrefix(tier) {
-            let color: String
-            switch tier {
-            case "app": color = "1F4E79"
-            case "scr": color = "375623"
-            case "ocr": color = "7F6000"
-            default: color = "7030A0"
+    private func figureNumbers(in block: String) -> [Int] {
+        guard let expression = Self.figureExpression else { return [] }
+        let ns = block as NSString
+        return Array(Set(
+            expression.matches(in: block, range: NSRange(location: 0, length: ns.length)).compactMap {
+                Int(ns.substring(with: $0.range(at: 1)))
             }
-            return (tier, color)
-        }
-        return nil
+        )).sorted()
     }
 
     // MARK: - Common body pieces
@@ -372,6 +370,12 @@ public struct WordTranscriptWriter: Sendable {
         return "<w:p><w:pPr><w:pStyle w:val=\"\(style)\"/></w:pPr>\(runs)</w:p>"
     }
 
+    private func imageParagraph(_ image: WordImage) -> String {
+        """
+        <w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="80"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="\(image.widthEMU)" cy="\(image.heightEMU)"/><wp:docPr id="\(image.number)" name="Screenshot \(image.number)"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="\(image.number)" name="screenshot\(image.number).jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdShot\(image.number)"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="\(image.widthEMU)" cy="\(image.heightEMU)"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>
+        """
+    }
+
     private func table(headers: [String], rows: [[WordCell]], widths: [Int]) -> String {
         let grid = widths.map { "<w:gridCol w:w=\"\($0)\"/>" }.joined()
         let header = tableRow(cells: headers.map { WordCell(text: $0) }, widths: widths, header: true)
@@ -392,6 +396,25 @@ public struct WordTranscriptWriter: Sendable {
         """
     }
 
+    private func table(rows: [[WordCell]], widths: [Int]) -> String {
+        let grid = widths.map { "<w:gridCol w:w=\"\($0)\"/>" }.joined()
+        let body = rows.map { tableRow(cells: $0, widths: widths, header: false) }.joined()
+        return """
+        <w:tbl>
+        <w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="0" w:type="auto"/><w:tblBorders>
+        <w:top w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>
+        <w:left w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>
+        <w:bottom w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>
+        <w:right w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>
+        <w:insideH w:val="single" w:sz="4" w:space="0" w:color="D9D9D9"/>
+        <w:insideV w:val="single" w:sz="4" w:space="0" w:color="D9D9D9"/>
+        </w:tblBorders><w:tblCellMar><w:top w:w="60" w:type="dxa"/><w:left w:w="90" w:type="dxa"/><w:bottom w:w="60" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tblCellMar></w:tblPr>
+        <w:tblGrid>\(grid)</w:tblGrid>
+        \(body)
+        </w:tbl>
+        """
+    }
+
     private func tableRow(cells: [WordCell], widths: [Int], header: Bool) -> String {
         let values = cells.enumerated().map { index, cell in
             let width = index < widths.count ? widths[index] : 1500
@@ -400,7 +423,7 @@ public struct WordTranscriptWriter: Sendable {
             var content = cell.text
                 .components(separatedBy: "\n")
                 .map { line in
-                    "<w:p><w:pPr><w:pStyle w:val=\"Normal\"/><w:spacing w:after=\"0\"/></w:pPr><w:r><w:rPr>\(bold)</w:rPr><w:t xml:space=\"preserve\">\(xml(line))</w:t></w:r></w:p>"
+                    "<w:p><w:pPr><w:pStyle w:val=\"\(cell.style)\"/><w:spacing w:after=\"0\"/></w:pPr><w:r><w:rPr>\(bold)</w:rPr><w:t xml:space=\"preserve\">\(xml(line))</w:t></w:r></w:p>"
                 }
                 .joined()
             for image in cell.images {

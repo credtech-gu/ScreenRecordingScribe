@@ -96,8 +96,9 @@ public enum ExporterChecks {
         )
 
         let jefferson = JeffersonMondadaExporter().render(document: fixture)
-        check(jefferson.contains("⌘ChatGPT"), "Mondada application value")
-        check(jefferson.contains("▣"), "Mondada screen tier")
+        check(jefferson.contains("ChatGPT"), "Mondada application value")
+        check(jefferson.contains("scr   "), "Mondada screen tier")
+        check(jefferson.contains("--->") || jefferson.contains("+"), "Mondada continuation notation")
         check(jefferson.contains("summarise the notes"), "Jefferson speech")
         check(jefferson.contains("#fig.1"), "Mondada inline screenshot marker")
         check(!jefferson.contains("Extract 1"), "Jefferson has no extract heading")

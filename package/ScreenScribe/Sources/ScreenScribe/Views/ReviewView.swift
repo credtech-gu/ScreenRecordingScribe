@@ -71,7 +71,20 @@ struct ReviewView: View {
         }
         .onAppear {
             configurePlayer()
-            if snapshotsEnabled { showVideo = false }
+            if snapshotsEnabled {
+                let arguments = CommandLine.arguments
+                if !arguments.contains("--keep-video") {
+                    showVideo = false
+                }
+                if let flag = arguments.firstIndex(of: "--presentation"),
+                   arguments.indices.contains(flag + 1) {
+                    switch arguments[flag + 1] {
+                    case "jordan": presentation = .interactionAnalysis
+                    case "jefferson": presentation = .jefferson
+                    default: presentation = .table
+                    }
+                }
+            }
         }
         .onChange(of: session.selectedURL) { _, _ in
             configurePlayer(force: true)
@@ -154,16 +167,6 @@ struct ReviewView: View {
                 speechIssueBanner(issue)
             }
             presentationBar
-            if presentation != .table {
-                Text(AppCopy.formattedTranscriptDisclaimer)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 5)
-                    .background(.bar)
-            }
             Divider()
             if showVideo, let player {
                 VSplitView {
@@ -362,23 +365,6 @@ struct ReviewView: View {
     private func evidenceWorkspace(_ turn: TranscriptActivityTurn) -> some View {
         let rows = evidenceRows(for: turn)
         return VStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Event")
-                    .font(.headline)
-                Text(turn.title)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Text("\(rows.count) raw events")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .background(.bar)
-
-            Divider()
-
             if rows.isEmpty {
                 Text("No raw events for this turn.")
                     .foregroundStyle(.secondary)
@@ -853,50 +839,54 @@ private struct JeffersonLineCard: View {
     let onSeek: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(block.time)
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                Text("#\(block.number)")
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.tertiary)
-                if !block.speaker.isEmpty {
-                    Text(block.speaker)
-                        .font(.callout.monospaced())
-                        .foregroundStyle(.secondary)
-                }
-                Text(block.talk.isEmpty ? "—" : block.talk)
-                    .font(.body)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            ForEach(block.tiers) { tier in
-                VStack(alignment: .leading, spacing: 2) {
-                    switch tier.key {
-                    case "app":
-                        Text("⌘ \(tier.text)")
-                            .font(.caption)
-                            .foregroundStyle(.blue)
-                    case "scr":
-                        Text("▣ \(tier.text)")
-                            .font(.caption)
-                            .foregroundStyle(.green)
-                    case "ocr":
-                        Text("« \(tier.text)")
-                            .font(.caption.monospaced())
-                            .foregroundStyle(.secondary)
-                    case "fig":
-                        figureRow(tier.text)
-                    default:
-                        EmptyView()
+        HStack(alignment: .top, spacing: 10) {
+            VStack(spacing: 5) {
+                ForEach(figureNumbers, id: \.self) { number in
+                    if let figure = figures[number] {
+                        EvidenceThumbnail(url: figure.0, time: figure.1, width: 104, height: 64)
                     }
                 }
             }
+            .frame(width: 108, alignment: .top)
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(block.time)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                        .frame(width: 48, alignment: .leading)
+                    Text(block.number)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.tertiary)
+                        .frame(width: 22, alignment: .leading)
+                    if !block.speaker.isEmpty {
+                        Text(block.speaker)
+                            .font(.callout.monospaced())
+                            .foregroundStyle(.secondary)
+                            .frame(width: 34, alignment: .leading)
+                    }
+                    Text(block.talk.isEmpty ? "—" : block.talk)
+                        .font(.body)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                ForEach(block.tiers) { tier in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(tier.key)
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.secondary)
+                            .frame(width: 34, alignment: .leading)
+                        Text(tier.text)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(tierColor(tier.key))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
+        .padding(9)
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
         .overlay(
             RoundedRectangle(cornerRadius: 8)
@@ -908,38 +898,36 @@ private struct JeffersonLineCard: View {
         .accessibilityAction { onSeek() }
     }
 
-    @ViewBuilder
-    private func figureRow(_ text: String) -> some View {
-        let numbers = figureNumbers(in: text)
-        if !numbers.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 10) {
-                    ForEach(numbers, id: \.self) { number in
-                        if let figure = figures[number] {
-                            EvidenceThumbnail(url: figure.0, time: figure.1)
-                        }
-                    }
-                }
-            }
-        } else if !text.isEmpty {
-            Text(text).font(.caption).foregroundStyle(.secondary)
+    private func tierColor(_ key: String) -> Color {
+        switch key {
+        case "app": .blue
+        case "scr": .green
+        case "ocr": .secondary
+        case "fig": .purple
+        default: .secondary
         }
     }
 
     private static let figureExpression = try? NSRegularExpression(pattern: #"#fig\.(\d+)"#)
 
-    private func figureNumbers(in text: String) -> [Int] {
-        guard let expression = Self.figureExpression else { return [] }
-        let ns = text as NSString
-        return expression.matches(in: text, range: NSRange(location: 0, length: ns.length)).compactMap {
-            Int(ns.substring(with: $0.range(at: 1)))
+    private var figureNumbers: [Int] {
+        var numbers: [Int] = []
+        for tier in block.tiers where tier.key == "fig" {
+            guard let expression = Self.figureExpression else { continue }
+            let ns = tier.text as NSString
+            numbers += expression.matches(in: tier.text, range: NSRange(location: 0, length: ns.length)).compactMap {
+                Int(ns.substring(with: $0.range(at: 1)))
+            }
         }
+        return Array(Set(numbers)).sorted()
     }
 }
 
 private struct EvidenceThumbnail: View {
     let url: URL
     let time: Double
+    var width: CGFloat = 190
+    var height: CGFloat = 112
     @State private var image: CGImage?
 
     var body: some View {
@@ -958,7 +946,7 @@ private struct EvidenceThumbnail: View {
                         }
                 }
             }
-            .frame(width: 190, height: 112)
+            .frame(width: width, height: height)
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .overlay(
                 RoundedRectangle(cornerRadius: 6)

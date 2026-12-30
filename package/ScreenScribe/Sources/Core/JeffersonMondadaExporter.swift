@@ -20,7 +20,13 @@ public struct JeffersonMondadaExporter: TranscriptFormatting {
 
         var output: [String] = []
         for (index, line) in lines.enumerated() {
-            let rendered = layout(line, number: index + 1, label: labels[line.speakerID] ?? "")
+            let rendered = layout(
+                line,
+                number: index + 1,
+                label: labels[line.speakerID] ?? "",
+                isFirstLine: index == 0,
+                extractEnd: document.duration
+            )
             output.append(contentsOf: rendered)
         }
         return output.joined(separator: "\n") + "\n"
@@ -219,7 +225,13 @@ public struct JeffersonMondadaExporter: TranscriptFormatting {
 
     // MARK: - Mondada fixed-column layout
 
-    private func layout(_ line: Line, number: Int, label: String) -> [String] {
+    private func layout(
+        _ line: Line,
+        number: Int,
+        label: String,
+        isFirstLine: Bool,
+        extractEnd: Double
+    ) -> [String] {
         let prepared = prepareAnchors(line)
         let talkString = prepared.talk
         var rows: [String: [Int: Character]] = [:]
@@ -244,12 +256,26 @@ public struct JeffersonMondadaExporter: TranscriptFormatting {
             guard tierCounts[key, default: 0] < maximum else { continue }
             tierCounts[key, default: 0] += 1
             seenText[key, default: []].insert(text)
-            let marker = action.symbol == "⌘" ? "⌘" : (action.symbol == "«" ? "«" : "▣")
             let beginsBefore = action.start < line.start - 0.2
             let continuesAfter = action.end > line.end + 0.2
-            var content = beginsBefore ? ">>" : "\(marker)"
+            // Mondada notation: >> marks an action already underway before the
+            // extract; + marks the start or end of an action; ---> continues
+            // into the next line, and --->> continues past the extract end.
+            let prefix: String
+            if beginsBefore {
+                prefix = isFirstLine ? ">>" : "--->"
+            } else {
+                prefix = "+"
+            }
+            let suffix: String
+            if continuesAfter {
+                suffix = line.end >= extractEnd - 0.2 ? "--->>" : "--->"
+            } else {
+                suffix = "+"
+            }
+            var content = prefix
             content += text
-            content += continuesAfter ? "->>" : "\(marker)"
+            content += suffix
             let limit = key == "ocr" ? 120 : 100
             let bounded = content.count > limit ? String(content.prefix(limit - 1)) + "…" : content
             let startColumn = max(0, (occupiedEnd[key] ?? -2) + 2)
