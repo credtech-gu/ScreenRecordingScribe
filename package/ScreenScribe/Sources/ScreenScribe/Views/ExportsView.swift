@@ -14,6 +14,9 @@ struct ExportsView: View {
             if session.document != nil {
                 Form {
                     Section("Formatted transcripts") {
+                        Text(AppCopy.formattedTranscriptDisclaimer)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                         formatGroup(
                             title: "Jordan/Henderson",
                             explanation: "Timed parallel transcript with talk, visible activity, and inline screenshots.",
@@ -77,11 +80,11 @@ struct ExportsView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Word") {
+            Button(word.exportButtonTitle) {
                 session.exportInteractively(as: word)
             }
             .buttonStyle(.bordered)
-            Button("LaTeX") {
+            Button(latex.exportButtonTitle) {
                 session.exportInteractively(as: latex)
             }
             .buttonStyle(.bordered)
@@ -102,7 +105,7 @@ struct ExportsView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Export…") {
+            Button(format.exportButtonTitle) {
                 session.exportInteractively(as: format)
             }
             .buttonStyle(.bordered)

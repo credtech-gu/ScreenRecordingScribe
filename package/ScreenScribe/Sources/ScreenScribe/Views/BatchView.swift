@@ -507,6 +507,9 @@ private struct BatchSettingsSheet: View {
                 }
 
                 Section("Formatted transcripts") {
+                    Text(AppCopy.formattedTranscriptDisclaimer)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     formatPair(
                         title: "Jordan/Henderson",
                         explanation: "Talk and visible activity with inline screenshots.",

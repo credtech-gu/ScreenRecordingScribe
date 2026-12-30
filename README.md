@@ -15,7 +15,7 @@ Requirements:
 - Apple silicon Mac
 - macOS 26 or later
 
-1. Download `ScreenRecordingScribe-0.1.0-macos-arm64.zip` from [Releases](https://github.com/credtech-gu/ScreenRecordingScribe/releases/latest).
+1. Download the latest `.zip` from [Releases](https://github.com/credtech-gu/ScreenRecordingScribe/releases/latest).
 2. Unzip it and move **ScreenRecordingScribe.app** to Applications.
 3. The app is ad-hoc signed, not notarised. On first launch, right-click the app and choose **Open**, or allow it under **System Settings → Privacy & Security**.
 

@@ -154,6 +154,16 @@ struct ReviewView: View {
                 speechIssueBanner(issue)
             }
             presentationBar
+            if presentation != .table {
+                Text(AppCopy.formattedTranscriptDisclaimer)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .background(.bar)
+            }
             Divider()
             if showVideo, let player {
                 VSplitView {

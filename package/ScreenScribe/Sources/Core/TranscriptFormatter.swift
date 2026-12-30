@@ -22,14 +22,24 @@ public enum TranscriptFormat: String, CaseIterable, Identifiable, Codable, Senda
 
     public var title: String {
         switch self {
-        case .jordanHendersonWord: "Jordan/Henderson [Word .docx]"
-        case .jordanHendersonLatex: "Jordan/Henderson [LaTeX .tex]"
-        case .jeffersonMondadaWord: "Jefferson/Mondada [Word .docx]"
-        case .jeffersonMondadaLatex: "Jefferson/Mondada [LaTeX .tex]"
-        case .elan: "ELAN [EAF 3.0 .eaf]"
-        case .csv: "Spreadsheet [CSV .csv]"
-        case .inqScribe: "InqScribe [Tab-delimited .txt]"
-        case .plainText: "Simple transcript [TXT .txt]"
+        case .jordanHendersonWord: "Jordan/Henderson Word"
+        case .jordanHendersonLatex: "Jordan/Henderson LaTeX"
+        case .jeffersonMondadaWord: "Jefferson/Mondada Word"
+        case .jeffersonMondadaLatex: "Jefferson/Mondada LaTeX"
+        case .elan: "ELAN"
+        case .csv: "Spreadsheet"
+        case .inqScribe: "InqScribe"
+        case .plainText: "Simple transcript"
+        }
+    }
+
+    public var exportButtonTitle: String {
+        switch self {
+        case .jordanHendersonWord, .jeffersonMondadaWord: "Word"
+        case .jordanHendersonLatex, .jeffersonMondadaLatex: "LaTeX"
+        case .elan: "EAF"
+        case .inqScribe, .plainText: "TXT"
+        case .csv: "CSV"
         }
     }
 

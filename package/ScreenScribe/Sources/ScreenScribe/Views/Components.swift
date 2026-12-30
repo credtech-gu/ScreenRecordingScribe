@@ -1,6 +1,10 @@
 import SwiftUI
 import ScreenScribeCore
 
+enum AppCopy {
+    static let formattedTranscriptDisclaimer = "Formatted transcripts are a starting point, not complete transcripts with every possible detail. Check them against the recording before analysis."
+}
+
 struct Panel<Content: View>: View {
     var title: String?
     var eyebrow: String?
