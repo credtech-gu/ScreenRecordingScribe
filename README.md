@@ -19,18 +19,13 @@ Requirements:
 2. Unzip it and move **ScreenRecordingScribe.app** to Applications.
 3. The app is ad-hoc signed, not notarised. On first launch, right-click the app and choose **Open**, or allow it under **System Settings → Privacy & Security**.
 
-The first analysis downloads the speech and speaker models (about 750 MB) and compiles them for your Mac. After that, analysis works offline. No screen-recording or microphone permission is required: the app processes a video you already recorded.
+The first time you import a scren-recording video for analysis, the speech and speaker models will be downloaded (about 750 MB) and compiled for your Mac. After that, analysis works entirely offline.
 
 ## Review and correct
 
 ![Review transcript](docs/screenshots/02-review.png)
 
-The Turn table is the default review surface. It shows each activity turn with its time range, speakers, talk, visible activity, and event count. Select a turn to edit its raw speech and screen events below the table.
-
-- Drag the divider under the video to resize the video and transcript.
-- Hide or show the video without leaving Review.
-- Switch between the Turn table, Jordan/Henderson parallel transcript, and Jefferson/Mondada fixed-column transcript.
-- Search filters the transcript.
+The Turn table transcript view shows each activity turn with its time range, speakers, talk, visible activity, and event count. Select a turn to move the video to that moment, then edit speech and screen events as needed. Switch between the Turn table, Jordan/Henderson parallel transcript, and Jefferson/Mondada fixed-column to see different transcript styles. Search within a transcript to find specific moments or words.
 
 ## Export
 
@@ -42,52 +37,24 @@ Formatted transcripts:
 - **Jefferson/Mondada [Word / LaTeX]** — fixed-column conversation-analysis layout with pauses, screen tiers, and inline screenshots.
 - **Simple transcript [TXT]** — plain timed transcript.
 
-Analysis and interchange formats:
+Word and LaTeX exports also write every screenshot as a full-size JPEG in `screenshots/<recording>/`, named by time and activity so they are easy to identify.
 
-- **ELAN [EAF 3.0]** — alignable tiers for annotation and CAQDAS-style coding.
+Analysis formats:
+
+- **ELAN [EAF 3.0]** — alignable tiers for annotation.
 - **InqScribe [Tab-delimited TXT]** — start time, end time, speaker, and transcript records. Import at 1000 fps (milliseconds).
 - **Spreadsheet [CSV]** — one row per activity turn.
 
-Word and LaTeX exports also write every screenshot as a full-size JPEG in `screenshots/<recording>/`, named by time and activity so they are easy to identify.
 
 ## Batch
 
 ![Batch settings and export formats](docs/screenshots/04-batch.png)
 
-Add several recordings to Batch and run them one at a time with shared settings. You can pause after the current recording, cancel the active recording, or cancel the whole batch. Completed transcripts remain available.
+Add several recordings to Batch and run them one at a time with shared settings.
 
 ## Local by design
 
-All speech recognition, speaker separation, OCR, and transcript generation run on this Mac. Model weights are downloaded once and reused offline. Recordings, audio, transcript text, and OCR excerpts are not uploaded.
-
-## Help
-
-Open **Help → ScreenRecordingScribe Help** or press **⌘?** for a concise guide to importing, reviewing, exporting, batching, and troubleshooting.
-
-## Build from source
-
-Requirements: Xcode 26 or later with the macOS 26 SDK, and an Apple silicon Mac.
-
-```sh
-git clone https://github.com/credtech-gu/ScreenRecordingScribe.git
-cd ScreenRecordingScribe
-./scripts/build_app.sh
-open dist/ScreenRecordingScribe.app
-```
-
-Run the local checks:
-
-```sh
-swift run --package-path package/ScreenScribe ScreenScribeChecks
-```
-
-Package a release zip:
-
-```sh
-./scripts/package_release.sh
-```
-
-The built app is ad-hoc signed for local use. Distribution outside the lab should use an Apple Developer ID certificate and notarisation.
+All speech recognition, speaker separation, OCR, and transcript generation runs locally. Model weights are downloaded once and reused offline. Recordings, audio, transcript text, and OCR excerpts are never uploaded to the cloud.
 
 ## Technology
 
@@ -100,18 +67,14 @@ The built app is ad-hoc signed for local use. Distribution outside the lab shoul
 
 ## Transcript conventions
 
-The **Jordan/Henderson** view follows interaction-analysis practice: a timed parallel transcript that keeps talk and visible activity as separate streams.
+The **Jordan/Henderson** transcript view and export option follows interaction-analysis practice: a timed parallel transcript that keeps talk and visible activity as separate streams.
 
 Jordan, B., & Henderson, A. (1995). Interaction analysis: Foundations and practice. *Journal of the Learning Sciences, 4*(1), 39–103. <https://doi.org/10.1207/s15327809jls0401_2>
 
-The **Jefferson/Mondada** view uses a fixed-column conversation-analysis layout, with talk and screen conduct on separate tiers and explicit pauses for silence.
+The **Jefferson/Mondada** transcript view and export option uses a fixed-column conversation-analysis layout, with talk and screen conduct on separate tiers and explicit pauses for silence.
 
 Mondada, L. (2018). Multiple temporalities of language and body in interaction: Challenges for transcribing multimodality. *Research on Language and Social Interaction, 51*(1), 85–106. <https://doi.org/10.1080/08351813.2018.1413878>
 
 ## Development
 
 Developed as a research tool by Thomas Hillman at [CREDtech](https://credtech.se) with support from the Swedish Research Council (Ref. 2025-04585).
-
-## License
-
-Copyright © 2026 Thomas Hillman / CREDtech. All rights reserved.
