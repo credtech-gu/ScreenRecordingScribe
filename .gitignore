@@ -63,3 +63,19 @@ Thumbs.db
 # Testing & Tool Caches
 .pytest_cache/
 .ruff_cache/
+
+# Generated exploratory verification output (kept locally, not tracked)
+e2e-output/
+e2e-output-*/
+pilot-e2e-*/
+verification-batch-*/
+e2e-whisper-*/
+verification-whisper-*/
+e2e-*.log
+batch-*.log
+
+# Native macOS build products
+dist/
+.build/
+.swiftpm/
+package/ScreenScribe/.build/

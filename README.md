@@ -1,210 +1,117 @@
-# Universal Video-to-Text Transcription & Speaker Diarization Pipeline
+# ScreenRecordingScribe
 
-A production-ready pipeline for transcribing video or audio files into structured text using **FFmpeg**, **Qwen3-ASR-1.7B** (`QwenLM/Qwen3-ASR`), **Qwen3-ForcedAligner-0.6B** for word-level timestamps, and **PyAnnote Speaker Diarization**.
+Produce editable transcripts of the talk, visible activity, and on-screen text in screen-recording videos, all processed locally.
 
----
+ScreenRecordingScribe is a native macOS research tool for turning screen recordings into reviewable, evidence-backed transcripts. It combines local speech recognition, speaker separation, OCR of sampled screen frames, and a time-aligned review workspace.
 
-## Repository Layout
+**[Download the latest macOS build](https://github.com/credtech-gu/ScreenRecordingScribe/releases/latest)**
 
-```
-speech-to-text_interview/
-├── README.md                          # Project documentation & usage guide
-├── pyproject.toml                     # Python project configuration (uv / pip)
-├── requirements.txt                   # Locked dependencies specification
-├── uv.lock                            # Deterministic package resolution lockfile
-├── .gitignore                         # Git exclusion rules (ignores media, venv, caches)
-│
-├── scripts/                           # Runnable shell and Python scripts
-│   ├── setup_env.sh                   # One-click environment bootstrap script
-│   ├── transcribe_pipeline.py         # Standalone transcription pipeline runner
-│   └── download_weights.py            # Standalone weights pre-download runner
-│
-├── src/                               # Modular Python source package
-│   └── video_transcription/
-│       ├── __init__.py                # Package exports
-│       ├── pipeline.py                # Core transcription & diarization orchestrator
-│       ├── audio.py                   # Universal FFmpeg media extraction
-│       ├── export.py                  # Formatters: TXT, SRT, VTT, JSON
-│       └── weights.py                 # Weight pre-caching utilities
-│
-├── tests/                             # Automated test suite
-│   └── test_pipeline.py               # Unit tests for formatters, alignment, diarization
-│
-├── data/
-│   ├── input/                         # Local media inputs (ignored by git)
-│   └── output/                        # Default output destination (ignored by git)
-│
-└── examples/                          # Sample outputs from verified run
-    ├── Carl Sagan's 1994 "Lost" Lecture...txt
-    ├── Carl Sagan's 1994 "Lost" Lecture...srt
-    ├── Carl Sagan's 1994 "Lost" Lecture...vtt
-    └── Carl Sagan's 1994 "Lost" Lecture...json
-```
+![Import a screen-recording](docs/screenshots/01-import.png)
 
----
+## Download and install
 
-## Architecture & Features
+Requirements:
 
-1. **Qwen3-ASR-1.7B Speech Recognition**:
-   - High-accuracy speech-to-text across 52 languages and dialects.
-   - Accelerated natively on Apple Silicon Mac (`mps` via Metal Performance Shaders) with `torch.float16`, on CUDA with `torch.bfloat16`, and on CPU with `torch.float32`.
+- Apple silicon Mac
+- macOS 26 or later
 
-2. **Qwen3-ForcedAligner-0.6B Timestamp Alignment**:
-   - Non-autoregressive forced alignment engine providing word- and token-level start and end timestamps.
+1. Download `ScreenRecordingScribe-0.1.0-macos-arm64.zip` from [Releases](https://github.com/credtech-gu/ScreenRecordingScribe/releases/latest).
+2. Unzip it and move **ScreenRecordingScribe.app** to Applications.
+3. The app is ad-hoc signed, not notarised. On first launch, right-click the app and choose **Open**, or allow it under **System Settings → Privacy & Security**.
 
-3. **PyAnnote Speaker Diarization**:
-   - Cascaded speaker clustering (`pyannote/speaker-diarization-community-1`) assigns speaker turn labels (`SPEAKER_00`, `SPEAKER_01`, etc.) to aligned words and dialogue segments.
+The first analysis downloads the speech and speaker models (about 750 MB) and compiles them for your Mac. After that, analysis works offline. No screen-recording or microphone permission is required: the app processes a video you already recorded.
 
-4. **Robust Multi-Format Subtitle & Transcript Exporter**:
-   - Exports `.txt`, `.srt`, `.vtt`, and `.json`.
-   - Includes millisecond roll-over protection (prevents 4-digit milliseconds like `00:00:01,1000`).
-   - Supports safe handling of missing timestamps and filenames containing dots.
+## Review and correct
 
----
+![Review transcript](docs/screenshots/02-review.png)
 
-## Quick Start
+The Turn table is the default review surface. It shows each activity turn with its time range, speakers, talk, visible activity, and event count. Select a turn to edit its raw speech and screen events below the table.
 
-### 1. Environment Setup
+- Drag the divider under the video to resize the video and transcript.
+- Hide or show the video without leaving Review.
+- Switch between the Turn table, Jordan/Henderson parallel transcript, and Jefferson/Mondada fixed-column transcript.
+- Search filters the transcript.
 
-Run the bootstrap script from anywhere:
-```bash
-chmod +x scripts/setup_env.sh
-./scripts/setup_env.sh
-```
+## Export
 
-Or manually using `uv`:
-```bash
-uv venv --python 3.12 .venv
-uv pip install -r requirements.txt
-uv pip install -e .
+![Export formats](docs/screenshots/03-export.png)
+
+Formatted transcripts:
+
+- **Jordan/Henderson [Word / LaTeX]** — timed parallel transcript of talk and visible activity, with inline screenshot thumbnails.
+- **Jefferson/Mondada [Word / LaTeX]** — fixed-column conversation-analysis layout with pauses, screen tiers, and inline screenshots.
+- **Simple transcript [TXT]** — plain timed transcript.
+
+Analysis and interchange formats:
+
+- **ELAN [EAF 3.0]** — alignable tiers for annotation and CAQDAS-style coding.
+- **InqScribe [Tab-delimited TXT]** — start time, end time, speaker, and transcript records. Import at 1000 fps (milliseconds).
+- **Spreadsheet [CSV]** — one row per activity turn.
+
+Word and LaTeX exports also write every screenshot as a full-size JPEG in `screenshots/<recording>/`, named by time and activity so they are easy to identify.
+
+## Batch
+
+![Batch settings and export formats](docs/screenshots/04-batch.png)
+
+Add several recordings to Batch and run them one at a time with shared settings. You can pause after the current recording, cancel the active recording, or cancel the whole batch. Completed transcripts remain available.
+
+## Local by design
+
+All speech recognition, speaker separation, OCR, and transcript generation run on this Mac. Model weights are downloaded once and reused offline. Recordings, audio, transcript text, and OCR excerpts are not uploaded.
+
+## Help
+
+Open **Help → ScreenRecordingScribe Help** or press **⌘?** for a concise guide to importing, reviewing, exporting, batching, and troubleshooting.
+
+## Build from source
+
+Requirements: Xcode 26 or later with the macOS 26 SDK, and an Apple silicon Mac.
+
+```sh
+git clone https://github.com/credtech-gu/ScreenRecordingScribe.git
+cd ScreenRecordingScribe
+./scripts/build_app.sh
+open dist/ScreenRecordingScribe.app
 ```
 
-### 2. Activating the Virtual Environment
+Run the local checks:
 
-Activate the `.venv` environment in your shell:
-
-**macOS / Linux (Bash/Zsh):**
-```bash
-source .venv/bin/activate
+```sh
+swift run --package-path package/ScreenScribe ScreenScribeChecks
 ```
 
-**Windows (PowerShell):**
-```powershell
-.venv\Scripts\Activate.ps1
+Package a release zip:
+
+```sh
+./scripts/package_release.sh
 ```
 
-**Windows (Command Prompt):**
-```cmd
-.venv\Scripts\activate.bat
-```
+The built app is ad-hoc signed for local use. Distribution outside the lab should use an Apple Developer ID certificate and notarisation.
 
-> **Tip**: Once activated, your shell prompt will show `(.venv)`. You can then run any command directly (e.g. `transcribe`, `download-weights`, or `pytest`) without prefixing with `uv run`.
-> To exit the environment at any time:
-> ```bash
-> deactivate
-> ```
+## Technology
 
-### 3. Pre-download Weights (Standard Cache)
+- Swift and SwiftUI
+- AVFoundation for media inspection and audio extraction
+- [WhisperKit](https://github.com/argmaxinc/argmax-oss-swift) for multilingual speech recognition
+- [SpeakerKit](https://github.com/argmaxinc/argmax-oss-swift) for speaker separation
+- Apple Vision for OCR and image classification
+- Core ML and the Neural Engine, with a GPU fallback
 
-Pre-load `Qwen/Qwen3-ASR-1.7B` and `Qwen/Qwen3-ForcedAligner-0.6B` directly into `~/.cache/huggingface/hub/`:
-```bash
-uv run download-weights
-# or: python scripts/download_weights.py
-```
+## Transcript conventions
 
-To pre-cache PyAnnote Speaker Diarization models (requires Hugging Face token):
-```bash
-uv run download-weights --hf-token "your_hf_token_here"
-```
+The **Jordan/Henderson** view follows interaction-analysis practice: a timed parallel transcript that keeps talk and visible activity as separate streams.
 
----
+Jordan, B., & Henderson, A. (1995). Interaction analysis: Foundations and practice. *Journal of the Learning Sciences, 4*(1), 39–103. <https://doi.org/10.1207/s15327809jls0401_2>
 
-## Running the Transcription Pipeline
+The **Jefferson/Mondada** view uses a fixed-column conversation-analysis layout, with talk and screen conduct on separate tiers and explicit pauses for silence.
 
-### Basic Usage (Full Video)
-```bash
-# Using the installed CLI:
-transcribe "data/input/video.webm"
+Mondada, L. (2018). Multiple temporalities of language and body in interaction: Challenges for transcribing multimodality. *Research on Language and Social Interaction, 51*(1), 85–106. <https://doi.org/10.1080/08351813.2018.1413878>
 
-# Or using uv run:
-uv run transcribe "data/input/video.webm"
+## Development
 
-# Or using the script directly:
-python scripts/transcribe_pipeline.py "data/input/video.webm"
-```
+Developed as a research tool by Thomas Hillman at [CREDtech](https://credtech.se) with support from the Swedish Research Council (Ref. 2025-04585).
 
-### Quick Test Snippet (e.g., first 30 seconds)
-```bash
-transcribe "data/input/video.webm" --duration 30
-```
+## License
 
-### Specifying Output Directory
-```bash
-transcribe "data/input/video.webm" --output-dir "data/output"
-```
-
-### With Speaker Diarization
-To identify and label speakers (`SPEAKER_00`, `SPEAKER_01`, etc.):
-```bash
-export HF_TOKEN="hf_xxxxxxxxxxxxxxxxxxxx"
-transcribe "data/input/video.webm" --diarize
-```
-Or pass the token directly:
-```bash
-transcribe "data/input/video.webm" --diarize --hf-token "hf_xxxxxxxxxxxxxxxxxxxx"
-```
-
-> **Note for Diarization**: Ensure you have accepted user conditions on:
-> - [pyannote/speaker-diarization-community-1](https://huggingface.co/pyannote/speaker-diarization-community-1)
-> - [pyannote/segmentation-3.0](https://huggingface.co/pyannote/segmentation-3.0)
-
-### Universal Format Support
-Accepts any video container and codec:
-- Video: `.webm`, `.mp4`, `.mkv`, `.mov`, `.avi`, `.flv`, `.wmv`, `.m4v`, `.ts`
-- Audio: `.mp3`, `.m4a`, `.aac`, `.flac`, `.wav`, `.ogg`, `.opus`
-
-FFmpeg extracts audio stream into a normalized 16kHz 16-bit mono PCM WAV for maximum ASR accuracy.
-
----
-
-## Generated Outputs
-
-For an input file named `lecture.webm`, the following files are produced:
-
-| Output File | Description |
-|---|---|
-| `lecture.txt` | Clean plain-text transcript with timestamps and speaker labels. |
-| `lecture.srt` | Standard SubRip subtitle file for video players (VLC, YouTube, etc.). |
-| `lecture.vtt` | WebVTT caption file formatted with speaker voice tags (`<v SPEAKER_00>`). |
-| `lecture.json` | Complete structured JSON containing word-level timestamps, confidence scores, and speaker IDs. |
-| `lecture.extracted.wav` | Extracted 16kHz mono audio (pass `--cleanup-audio` to remove). |
-
----
-
-## Running Automated Tests
-
-Run the test suite using `pytest`:
-```bash
-uv run pytest tests/
-```
-
----
-
-## CLI Options
-
-| Argument | Description | Default |
-|---|---|---|
-| `media_file` | Path to video or audio file | *(Required)* |
-| `-o`, `--output-dir` | Target output directory | Input file directory |
-| `--model` | Qwen ASR model repository ID | `Qwen/Qwen3-ASR-1.7B` |
-| `--aligner-model` | Qwen Forced Aligner model repository ID | `Qwen/Qwen3-ForcedAligner-0.6B` |
-| `-l`, `--language` | Language (e.g. `English`, `Chinese`, or code `en`, `zh`). Auto-detected if omitted. | Auto-detect |
-| `--device` | Inference device (`mps`, `cuda`, `cpu`) | Auto-detect (`mps` on Mac) |
-| `--no-align` | Skip word-level forced alignment | Alignment enabled |
-| `--diarize` | Enable PyAnnote Speaker Diarization | Disabled |
-| `--hf-token` | Hugging Face token for diarization | `$HF_TOKEN` env var |
-| `--min-speakers` | Minimum number of speakers | Auto |
-| `--max-speakers` | Maximum number of speakers | Auto |
-| `--start-time` | Start offset in seconds or `HH:MM:SS` | `0` |
-| `--duration` | Process only first N seconds | Full file |
-| `--cleanup-audio` | Delete intermediate WAV after transcription | Keep WAV |
+Copyright © 2026 Thomas Hillman / CREDtech. All rights reserved.
