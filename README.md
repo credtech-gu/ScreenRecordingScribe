@@ -78,3 +78,7 @@ Mondada, L. (2018). Multiple temporalities of language and body in interaction: 
 ## Development
 
 Developed as a research tool by Thomas Hillman at [CREDtech](https://credtech.se) with support from the Swedish Research Council (Ref. 2025-04585).
+
+## License
+
+Released under the [MIT License](LICENSE).
