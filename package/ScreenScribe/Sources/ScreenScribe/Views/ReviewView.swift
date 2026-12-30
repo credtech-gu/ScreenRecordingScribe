@@ -627,28 +627,16 @@ struct ReviewView: View {
             document: document,
             revision: session.documentRevision
         )
-        let raw = rendered.raw
-        let blocks = rendered.blocks
-        let figures = session.figureNumberMap
-
         return ScrollView {
-            LazyVStack(alignment: .leading, spacing: 10) {
-                ForEach(blocks) { block in
-                    JeffersonLineCard(
-                        block: block,
-                        figures: figures,
-                        onSeek: { seek(to: block.startSeconds) }
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(rendered.excerpts) { excerpt in
+                    JeffersonExcerptRow(
+                        excerpt: excerpt,
+                        figures: session.figureNumberMap,
+                        onSeek: { seek(to: $0) }
                     )
+                    Divider()
                 }
-
-                DisclosureGroup("Fixed-column source") {
-                    Text(raw)
-                        .font(.system(.caption, design: .monospaced))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.top, 8)
-                }
-                .padding(.top, 8)
             }
             .padding(16)
         }
@@ -715,211 +703,129 @@ private struct PlayerSurface: NSViewRepresentable {
     }
 }
 
+private struct JeffersonExcerpt: Identifiable {
+    let id: Int
+    let text: String
+    let startSeconds: Double
+    let figureNumbers: [Int]
+}
+
 /// Memoises the expensive Jefferson render and parse. `body` runs on every
 /// playhead tick; document content only changes when the revision changes.
 @MainActor
 private final class JeffersonRenderCache {
     struct Rendered {
         var raw: String
-        var blocks: [JeffersonBlock]
+        var excerpts: [JeffersonExcerpt]
     }
 
     private var revision = -1
-    private var cached = Rendered(raw: "", blocks: [])
+    private var cached = Rendered(raw: "", excerpts: [])
 
     func render(document: TranscriptDocument, revision: Int) -> Rendered {
         if revision != self.revision {
             let raw = JeffersonMondadaExporter().render(document: document)
-            cached = Rendered(raw: raw, blocks: JeffersonBlockParser.parse(raw))
+            cached = Rendered(raw: raw, excerpts: Self.parse(raw))
             self.revision = revision
         }
         return cached
     }
-}
 
-private struct JeffersonTier: Identifiable {
-    let id = UUID()
-    let key: String
-    let text: String
-}
-
-private struct JeffersonBlock: Identifiable {
-    let id: Int
-    let startSeconds: Double
-    let time: String
-    let number: String
-    let speaker: String
-    let talk: String
-    var tiers: [JeffersonTier]
-}
-
-private enum JeffersonBlockParser {
-    static func parse(_ text: String) -> [JeffersonBlock] {
-        var blocks: [JeffersonBlock] = []
-        var current: JeffersonBlock?
-        var index = 0
+    private static func parse(_ text: String) -> [JeffersonExcerpt] {
+        var excerpts: [JeffersonExcerpt] = []
+        var current: [String] = []
+        var identifier = 0
 
         func flush() {
-            if var block = current {
-                block = JeffersonBlock(
-                    id: block.id,
-                    startSeconds: block.startSeconds,
-                    time: block.time,
-                    number: block.number,
-                    speaker: block.speaker,
-                    talk: block.talk,
-                    tiers: block.tiers
+            guard !current.isEmpty else { return }
+            let block = current.joined(separator: "\n")
+            if !block.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                excerpts.append(
+                    JeffersonExcerpt(
+                        id: identifier,
+                        text: block,
+                        startSeconds: startSeconds(in: block),
+                        figureNumbers: figureNumbers(in: block)
+                    )
                 )
-                blocks.append(block)
+                identifier += 1
             }
-            current = nil
+            current.removeAll(keepingCapacity: true)
         }
 
-        for rawLine in text.split(separator: "\n", omittingEmptySubsequences: false) {
-            let line = String(rawLine)
-            if line.hasPrefix("Limits of this draft") || line.hasPrefix("Data") {
-                break
-            }
-            if let header = parseHeader(line, index: index) {
+        for line in text.split(separator: "\n", omittingEmptySubsequences: false) {
+            let string = String(line)
+            if isHeader(string) {
                 flush()
-                current = header
-                index += 1
-                continue
-            }
-            if let tier = parseTier(line) {
-                current?.tiers.append(tier)
+                current.append(string)
+            } else if !current.isEmpty {
+                current.append(string)
+            } else if !string.trimmingCharacters(in: .whitespaces).isEmpty {
+                current.append(string)
             }
         }
         flush()
-        return blocks
+        return excerpts
     }
 
-    private static func parseHeader(_ line: String, index: Int) -> JeffersonBlock? {
+    private static func isHeader(_ line: String) -> Bool {
         let trimmed = line.drop(while: { $0 == " " })
-        guard let firstSpace = trimmed.firstIndex(of: " ") else { return nil }
-        let time = String(trimmed[..<firstSpace])
-        guard time.contains(":"), time.contains(".") else { return nil }
-        var rest = trimmed[trimmed.index(after: firstSpace)...]
-        while rest.first == " " { rest = rest.dropFirst() }
-        guard rest.count >= 4 else { return nil }
-        let number = String(rest.prefix(4)).trimmingCharacters(in: .whitespaces)
-        rest = rest.dropFirst(4)
-        guard rest.count >= 6 else { return nil }
-        let speaker = String(rest.prefix(6)).trimmingCharacters(in: .whitespaces)
-        rest = rest.dropFirst(6)
-        let talk = String(rest).trimmingCharacters(in: .whitespaces)
-        let parts = time.split(separator: ":")
-        let minutes = parts.first.flatMap { Double($0) } ?? 0
-        let seconds = parts.count > 1 ? (Double(parts[1]) ?? 0) : 0
-        return JeffersonBlock(
-            id: index,
-            startSeconds: minutes * 60 + seconds,
-            time: time,
-            number: number,
-            speaker: speaker,
-            talk: talk,
-            tiers: []
-        )
+        let parts = trimmed.split(separator: " ", omittingEmptySubsequences: true)
+        guard parts.count >= 2 else { return false }
+        return parts[0].contains(":") && parts[0].contains(".") && Int(parts[1]) != nil
     }
 
-    private static func parseTier(_ line: String) -> JeffersonTier? {
-        let prefix = "         "
-        guard line.hasPrefix(prefix) else { return nil }
-        let rest = line.dropFirst(prefix.count)
-        let key = String(rest.prefix(6)).trimmingCharacters(in: .whitespaces)
-        guard ["app", "scr", "ocr", "fig"].contains(key) else { return nil }
-        let text = String(rest.dropFirst(6)).trimmingCharacters(in: .whitespaces)
-        return JeffersonTier(key: key, text: text)
+    private static func startSeconds(in block: String) -> Double {
+        guard let first = block.split(separator: "\n").first else { return 0 }
+        let token = first.drop(while: { $0 == " " }).split(separator: " ").first.map(String.init) ?? "0:00.0"
+        let parts = token.split(separator: ":")
+        guard parts.count == 2,
+              let minutes = Double(parts[0]),
+              let seconds = Double(parts[1])
+        else { return 0 }
+        return minutes * 60 + seconds
+    }
+
+    private static let figureExpression = try? NSRegularExpression(pattern: #"#fig\.(\d+)"#)
+
+    private static func figureNumbers(in block: String) -> [Int] {
+        guard let expression = figureExpression else { return [] }
+        let ns = block as NSString
+        return Array(Set(
+            expression.matches(in: block, range: NSRange(location: 0, length: ns.length)).compactMap {
+                Int(ns.substring(with: $0.range(at: 1)))
+            }
+        )).sorted()
     }
 }
 
-private struct JeffersonLineCard: View {
-    let block: JeffersonBlock
+private struct JeffersonExcerptRow: View {
+    let excerpt: JeffersonExcerpt
     let figures: [Int: (URL, Double)]
-    let onSeek: () -> Void
+    let onSeek: (Double) -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            VStack(spacing: 5) {
-                ForEach(figureNumbers, id: \.self) { number in
+        HStack(alignment: .top, spacing: 12) {
+            VStack(spacing: 6) {
+                ForEach(excerpt.figureNumbers, id: \.self) { number in
                     if let figure = figures[number] {
                         EvidenceThumbnail(url: figure.0, time: figure.1, width: 104, height: 64)
                     }
                 }
             }
-            .frame(width: 108, alignment: .top)
+            .frame(width: 112, alignment: .top)
 
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(block.time)
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
-                        .frame(width: 48, alignment: .leading)
-                    Text(block.number)
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.tertiary)
-                        .frame(width: 22, alignment: .leading)
-                    if !block.speaker.isEmpty {
-                        Text(block.speaker)
-                            .font(.callout.monospaced())
-                            .foregroundStyle(.secondary)
-                            .frame(width: 34, alignment: .leading)
-                    }
-                    Text(block.talk.isEmpty ? "—" : block.talk)
-                        .font(.body)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                ForEach(block.tiers) { tier in
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(tier.key)
-                            .font(.caption2.monospaced())
-                            .foregroundStyle(.secondary)
-                            .frame(width: 34, alignment: .leading)
-                        Text(tier.text)
-                            .font(.caption.monospaced())
-                            .foregroundStyle(tierColor(tier.key))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(verbatim: excerpt.text)
+                .font(.system(.caption, design: .monospaced))
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(9)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .strokeBorder(.secondary.opacity(0.16))
-        )
+        .padding(.vertical, 8)
         .contentShape(Rectangle())
-        .onTapGesture(perform: onSeek)
+        .onTapGesture { onSeek(excerpt.startSeconds) }
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { onSeek() }
-    }
-
-    private func tierColor(_ key: String) -> Color {
-        switch key {
-        case "app": .blue
-        case "scr": .green
-        case "ocr": .secondary
-        case "fig": .purple
-        default: .secondary
-        }
-    }
-
-    private static let figureExpression = try? NSRegularExpression(pattern: #"#fig\.(\d+)"#)
-
-    private var figureNumbers: [Int] {
-        var numbers: [Int] = []
-        for tier in block.tiers where tier.key == "fig" {
-            guard let expression = Self.figureExpression else { continue }
-            let ns = tier.text as NSString
-            numbers += expression.matches(in: tier.text, range: NSRange(location: 0, length: ns.length)).compactMap {
-                Int(ns.substring(with: $0.range(at: 1)))
-            }
-        }
-        return Array(Set(numbers)).sorted()
+        .accessibilityAction { onSeek(excerpt.startSeconds) }
     }
 }
 
