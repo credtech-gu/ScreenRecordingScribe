@@ -1,5 +1,5 @@
 # ScreenRecordingScribe
-
+![license](https://img.shields.io/badge/license-MIT-green?style=flat)
 Produce editable transcripts of the talk, visible activity, and on-screen text in screen-recording videos, all processed locally.
 
 ScreenRecordingScribe is a native macOS research tool for turning screen recordings into reviewable, evidence-backed transcripts. It combines local speech recognition, speaker separation, OCR of sampled screen frames, and a time-aligned review workspace.
