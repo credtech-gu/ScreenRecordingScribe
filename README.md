@@ -1,5 +1,22 @@
-# ScreenRecordingScribe
-Produce editable transcripts of the talk, visible activity, and on-screen text in screen-recording videos, all processed locally.
+<p align="center">
+  <img src="docs/app-icon.png" width="120" alt="ScreenRecordingScribe app icon">
+</p>
+
+<h1 align="center">ScreenRecordingScribe</h1>
+
+<p align="center">
+  <a href="https://github.com/credtech-gu/ScreenRecordingScribe/releases/latest"><img src="https://img.shields.io/github/v/release/credtech-gu/ScreenRecordingScribe?display_name=tag&sort=semver&label=release" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white" alt="macOS 26 or later">
+  <img src="https://img.shields.io/badge/Apple%20silicon-arm64-black" alt="Apple silicon">
+  <img src="https://img.shields.io/badge/Swift-6.2-F05138?logo=swift&logoColor=white" alt="Swift 6.2">
+  <img src="https://img.shields.io/badge/License-MIT-green" alt="MIT License">
+  <img src="https://img.shields.io/badge/All%20processing-local-brightgreen" alt="All processing is local">
+  <a href="https://github.com/credtech-gu/ScreenRecordingScribe/releases/latest"><img src="https://img.shields.io/github/downloads/credtech-gu/ScreenRecordingScribe/total?label=downloads" alt="Release downloads"></a>
+</p>
+
+<p align="center">
+  Produce editable transcripts of the talk, visible activity, and on-screen text in screen-recording videos, all processed locally.
+</p>
 
 ScreenRecordingScribe is a native macOS research tool for turning screen recordings into reviewable, evidence-backed transcripts. It combines local speech recognition, speaker separation, OCR of sampled screen frames, and a time-aligned review workspace.
 
@@ -18,7 +35,7 @@ Requirements:
 2. Unzip it and move **ScreenRecordingScribe.app** to Applications.
 3. The app is ad-hoc signed, not notarised. On first launch, right-click the app and choose **Open**, or allow it under **System Settings → Privacy & Security**.
 
-The first time you import a scren-recording video for analysis, the speech and speaker models will be downloaded (about 750 MB) and compiled for your Mac. After that, analysis works entirely offline.
+The first time you import a screen-recording video for analysis, the speech and speaker models will be downloaded (about 750 MB) and compiled for your Mac. After that, analysis works entirely offline.
 
 ## Review and correct
 
