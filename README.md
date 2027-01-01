@@ -35,34 +35,35 @@ Requirements:
 2. Unzip it and move **ScreenRecordingScribe.app** to Applications.
 3. The app is ad-hoc signed, not notarised. On first launch, right-click the app and choose **Open**, or allow it under **System Settings → Privacy & Security**.
 
-The first time you import a screen-recording video for analysis, the speech and speaker models will be downloaded (about 750 MB) and compiled for your Mac. After that, analysis works entirely offline.
+## Import a screen-recording video
+Select or drag-in a video screen-recording from a computer, tablet or mobile. Most common video formats are supported.
+The first time you start an analysis, the speech and speaker models will be downloaded (about 750 MB) and compiled for your computer. After that, analysis works entirely offline.
 
-## Review and correct
+## Review, correct and edit the transcript
 
 ![Review transcript](docs/screenshots/02-review.png)
 
-The Turn table transcript view shows each activity turn with its time range, speakers, talk, visible activity, and event count. Select a turn to move the video to that moment, then edit speech and screen events as needed. Switch between the Turn table, Jordan/Henderson parallel transcript, and Jefferson/Mondada fixed-column to see different transcript styles. Search within a transcript to find specific moments or words.
+Once the initial automated analysis is completed, start with the Turn table transcript view that shows each activity turn with its time range, speakers, talk, and described onscreen activity. Select a turn to move the video to that moment, then edit speech and onscreen activity descriptions as needed. Switch between the Turn table view and formated views following either Jordan/Henderson or Jefferson/Mondada transcription conventions. Search within a transcript to find specific described activty or spoken words.
 
-## Export
+## Export the transcript for reading or further analysis
 
 ![Export formats](docs/screenshots/03-export.png)
 
 Formatted transcripts:
 
-- **Jordan/Henderson [Word / LaTeX]** — timed parallel transcript of talk and visible activity, with inline screenshot thumbnails.
+- **Jordan/Henderson [Word / LaTeX]** - timed parallel transcript of talk and visible activity, with inline screenshot thumbnails.
 - **Jefferson/Mondada [Word / LaTeX]** — fixed-column conversation-analysis layout with pauses, screen tiers, and inline screenshots.
 - **Simple transcript [TXT]** — plain timed transcript.
 
 Word and LaTeX exports also write every screenshot as a full-size JPEG in `screenshots/<recording>/`, named by time and activity so they are easy to identify.
 
-Analysis formats:
+File-formats for continued analysis in other software:
 
 - **ELAN [EAF 3.0]** — alignable tiers for annotation.
 - **InqScribe [Tab-delimited TXT]** — start time, end time, speaker, and transcript records. Import at 1000 fps (milliseconds).
 - **Spreadsheet [CSV]** — one row per activity turn.
 
-
-## Batch
+## Batch processing
 
 ![Batch settings and export formats](docs/screenshots/04-batch.png)
 
